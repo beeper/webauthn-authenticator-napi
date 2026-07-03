@@ -1,0 +1,30 @@
+[package]
+name = "webauthn-authenticator-napi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+repository = "https://github.com/beeper/webauthn-authenticator-napi"
+description = "napi-rs bindings for webauthn-authenticator-rs"
+
+[lib]
+name = "webauthn_authenticator"
+crate-type = ["cdylib"]
+
+[features]
+default = ["cable"]
+cable = ["webauthn-authenticator-rs/cable"]
+win10 = ["webauthn-authenticator-rs/win10"]
+
+[dependencies]
+napi = { version = "3.10.1", default-features = false, features = ["napi8", "serde-json", "tokio_rt"] }
+napi-derive = { version = "3.5.9" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt"] }
+url = "2"
+webauthn-authenticator-rs = { version = "0.6.1-dev", default-features = false }
+webauthn-rs-proto = { version = "=0.6.1-dev" }
+
+[build-dependencies]
+napi-build = "2.3.2"

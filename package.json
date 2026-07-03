@@ -1,0 +1,54 @@
+{
+  "name": "@beeper/webauthn-authenticator",
+  "version": "0.1.0",
+  "description": "Node.js/Electron bindings for webauthn-authenticator-rs.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "webauthn_authenticator.*.node",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "napi": {
+    "binaryName": "webauthn_authenticator",
+    "packageName": "@beeper/webauthn-authenticator",
+    "dtsHeaderFile": "types-preamble.d.ts",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "aarch64-pc-windows-msvc"
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.js --release",
+    "build:debug": "node scripts/build.js",
+    "build:dirs": "napi create-npm-dirs",
+    "artifacts": "napi artifacts",
+    "prepublish:napi": "napi pre-publish",
+    "test": "node test/smoke.js"
+  },
+  "homepage": "https://github.com/beeper/webauthn-authenticator-napi#readme",
+  "bugs": {
+    "url": "https://github.com/beeper/webauthn-authenticator-napi/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/beeper/webauthn-authenticator-napi.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "author": "Beeper",
+  "devDependencies": {
+    "@napi-rs/cli": "3.7.2"
+  }
+}
