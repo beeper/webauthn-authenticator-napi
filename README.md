@@ -70,6 +70,7 @@ The caBLE initiator uses Bluetooth LE and a WebSocket tunnel. In Electron:
 ## Development
 
 ```sh
+git submodule update --init --recursive
 npm install
 npm run build:debug
 npm test
@@ -88,7 +89,7 @@ On Linux, install build dependencies before compiling caBLE:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y pkg-config libdbus-1-dev
+sudo apt-get install -y pkg-config libdbus-1-dev libssl-dev
 ```
 
 The package is pinned to `webauthn-authenticator-rs` `0.6.1-dev`. That crate is pre-1.0, so its API

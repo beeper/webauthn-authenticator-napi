@@ -29,8 +29,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = [
   "std",
 ] }
 url = "2"
-webauthn-authenticator-rs = { version = "0.6.1-dev", default-features = false }
-webauthn-rs-proto = { version = "=0.6.1-dev" }
+webauthn-authenticator-rs = { path = "vendor/webauthn-rs/webauthn-authenticator-rs", default-features = false }
+webauthn-rs-proto = { path = "vendor/webauthn-rs/webauthn-rs-proto" }
 
 [build-dependencies]
 napi-build = "2.3.2"

@@ -1,0 +1,4 @@
+[submodule "vendor/webauthn-rs"]
+	path = vendor/webauthn-rs
+	url = https://github.com/beeper/webauthn-rs
+	branch = 6.0-beeper-userhandle
