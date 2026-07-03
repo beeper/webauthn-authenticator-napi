@@ -16,7 +16,10 @@ if (!hasFeatureArg) {
 }
 
 const command = process.platform === 'win32' ? 'napi.cmd' : 'napi'
-const result = spawnSync(command, args, { stdio: 'inherit', shell: false })
+const result = spawnSync(command, args, {
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+})
 
 if (result.error) {
   console.error(result.error)
