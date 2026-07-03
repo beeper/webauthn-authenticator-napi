@@ -21,6 +21,18 @@ use webauthn_rs_proto::{RegisterPublicKeyCredential, ResidentKeyRequirement};
 
 type UiThreadsafeFunction = ThreadsafeFunction<CableUiEvent, (), CableUiEvent, Status, false>;
 
+#[cfg(debug_assertions)]
+const DEFAULT_DEBUG_LOG_FILTER: &str = concat!(
+    "warn,",
+    "webauthn_authenticator_rs::cable=trace,",
+    "webauthn_authenticator_rs::ctap2=trace,",
+    "webauthn_authenticator_rs=debug,",
+    "tokio_tungstenite=debug,",
+    "tungstenite=debug,",
+    "btleplug=debug,",
+    "bluez_async=debug"
+);
+
 #[napi(object)]
 pub struct CableUiEvent {
     pub event: String,
@@ -116,6 +128,8 @@ impl UiCallback for NodeUiCallback {
 
 #[napi]
 pub fn supported_backends() -> Vec<String> {
+    init_debug_logging();
+
     let mut backends = Vec::new();
 
     if cfg!(feature = "cable") {
@@ -131,6 +145,8 @@ pub fn supported_backends() -> Vec<String> {
 
 #[napi]
 pub fn win10_api_version() -> Option<u32> {
+    init_debug_logging();
+
     #[cfg(all(windows, feature = "win10"))]
     {
         return Some(webauthn_authenticator_rs::win10::Win10::api_version());
@@ -144,6 +160,8 @@ pub fn win10_api_version() -> Option<u32> {
 
 #[napi]
 pub fn win10_supports_cable() -> bool {
+    init_debug_logging();
+
     #[cfg(all(windows, feature = "win10"))]
     {
         return webauthn_authenticator_rs::win10::Win10::supports_cable();
@@ -160,6 +178,8 @@ pub fn win10_supports_cable() -> bool {
     ts_return_type = "Promise<RegisterPublicKeyCredential>"
 )]
 pub async fn win10_register(origin: String, options: Value) -> Result<Value> {
+    init_debug_logging();
+
     #[cfg(all(windows, feature = "win10"))]
     {
         use webauthn_authenticator_rs::WebauthnAuthenticator;
@@ -192,6 +212,8 @@ pub async fn win10_register(origin: String, options: Value) -> Result<Value> {
     ts_return_type = "Promise<PublicKeyCredential>"
 )]
 pub async fn win10_authenticate(origin: String, options: Value) -> Result<Value> {
+    init_debug_logging();
+
     #[cfg(all(windows, feature = "win10"))]
     {
         use webauthn_authenticator_rs::WebauthnAuthenticator;
@@ -228,6 +250,8 @@ pub async fn cable_register(
     options: Value,
     on_event: UiThreadsafeFunction,
 ) -> Result<Value> {
+    init_debug_logging();
+
     #[cfg(feature = "cable")]
     {
         use webauthn_authenticator_rs::cable::connect_cable_authenticator;
@@ -240,9 +264,9 @@ pub async fn cable_register(
         let mut authenticator = connect_cable_authenticator(request_type, &ui)
             .await
             .map_err(authenticator_error)?;
-        let credential: RegisterPublicKeyCredential = authenticator
-            .do_registration(origin, options)
-            .map_err(authenticator_error)?;
+        let credential: RegisterPublicKeyCredential =
+            tokio::task::block_in_place(|| authenticator.do_registration(origin, options))
+                .map_err(authenticator_error)?;
 
         return to_json(credential);
     }
@@ -265,6 +289,8 @@ pub async fn cable_authenticate(
     options: Value,
     on_event: UiThreadsafeFunction,
 ) -> Result<Value> {
+    init_debug_logging();
+
     #[cfg(feature = "cable")]
     {
         use webauthn_authenticator_rs::cable::connect_cable_authenticator;
@@ -276,9 +302,9 @@ pub async fn cable_authenticate(
         let mut authenticator = connect_cable_authenticator(CableRequestType::GetAssertion, &ui)
             .await
             .map_err(authenticator_error)?;
-        let credential = authenticator
-            .do_authentication(origin, options)
-            .map_err(authenticator_error)?;
+        let credential =
+            tokio::task::block_in_place(|| authenticator.do_authentication(origin, options))
+                .map_err(authenticator_error)?;
 
         return to_json(credential);
     }
@@ -294,6 +320,8 @@ pub async fn cable_authenticate(
 
 #[napi]
 pub fn cable_get_tunnel_domain(domain_id: u32) -> Option<String> {
+    init_debug_logging();
+
     #[cfg(feature = "cable")]
     {
         let domain_id = u16::try_from(domain_id).ok()?;
@@ -383,6 +411,27 @@ fn invalid_arg(message: impl Into<String>) -> Error {
 fn not_supported(message: impl Into<String>) -> Error {
     Error::new(Status::GenericFailure, message.into())
 }
+
+#[cfg(debug_assertions)]
+fn init_debug_logging() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+
+    INIT.call_once(|| {
+        let filter = std::env::var("RUST_LOG")
+            .ok()
+            .and_then(|value| tracing_subscriber::EnvFilter::try_new(value).ok())
+            .unwrap_or_else(|| tracing_subscriber::EnvFilter::new(DEFAULT_DEBUG_LOG_FILTER));
+
+        let _ = tracing_log::LogTracer::init();
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_writer(std::io::stderr)
+            .try_init();
+    });
+}
+
+#[cfg(not(debug_assertions))]
+fn init_debug_logging() {}
 
 #[cfg(any(feature = "cable", all(windows, feature = "win10")))]
 fn authenticator_error(err: webauthn_authenticator_rs::prelude::WebauthnCError) -> Error {

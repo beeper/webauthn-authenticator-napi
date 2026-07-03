@@ -75,6 +75,15 @@ npm run build:debug
 npm test
 ```
 
+Debug builds automatically enable Rust logging for caBLE, WebSocket, and BLE internals. Set
+`RUST_LOG` before starting Electron to override the default filter:
+
+```sh
+RUST_LOG=webauthn_authenticator_rs::cable=trace,tungstenite=debug npm start
+```
+
+Trace logs can include raw caBLE and CTAP bytes; treat them as sensitive.
+
 On Linux, install build dependencies before compiling caBLE:
 
 ```sh
