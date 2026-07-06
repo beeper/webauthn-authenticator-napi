@@ -192,3 +192,75 @@ export interface HmacGetSecretOutput {
   output1: Base64UrlString
   output2: Base64UrlString | null
 }
+
+export type CableRequestType =
+  | 'getAssertion'
+  | 'makeCredential'
+  | 'discoverableMakeCredential'
+
+export type CableState =
+  | 'connectingToTunnelServer'
+  | 'waitingForInitiatorConnection'
+  | 'handshaking'
+  | 'waitingForInitiatorResponse'
+  | 'waitingForInitiatorCommand'
+  | 'processing'
+  | 'waitingForAuthenticatorResponse'
+
+export type CableFingerprintFeedback =
+  | 'good'
+  | 'tooHigh'
+  | 'tooLow'
+  | 'tooLeft'
+  | 'tooRight'
+  | 'tooFast'
+  | 'tooSlow'
+  | 'poorQuality'
+  | 'tooSkewed'
+  | 'tooShort'
+  | 'mergeFailure'
+  | 'alreadyExists'
+  | 'noUserActivity'
+  | 'noUserPresenceTransition'
+
+export type CableRequestPinEvent = {
+  event: 'requestPin'
+}
+
+export type CableRequestTouchEvent = {
+  event: 'requestTouch'
+}
+
+export type CableProcessingEvent = {
+  event: 'processing'
+}
+
+export type CableFingerprintEnrollmentFeedbackEvent = {
+  event: 'fingerprintEnrollmentFeedback'
+  remainingSamples: number
+  fingerprintFeedback?: CableFingerprintFeedback
+}
+
+export type CableQrCodeEvent = {
+  event: 'cableQrCode'
+  requestType: CableRequestType
+  url: string
+}
+
+export type CableDismissQrCodeEvent = {
+  event: 'dismissQrCode'
+}
+
+export type CableStatusUpdateEvent = {
+  event: 'cableStatusUpdate'
+  state: CableState
+}
+
+export type CableUiEvent =
+  | CableRequestPinEvent
+  | CableRequestTouchEvent
+  | CableProcessingEvent
+  | CableFingerprintEnrollmentFeedbackEvent
+  | CableQrCodeEvent
+  | CableDismissQrCodeEvent
+  | CableStatusUpdateEvent;

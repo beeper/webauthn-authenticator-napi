@@ -5,6 +5,8 @@ use napi::{Error, Result, Status};
 use napi_derive::napi;
 #[cfg(any(feature = "cable", all(windows, feature = "win10")))]
 use serde::{de::DeserializeOwned, Serialize};
+#[cfg(feature = "cable")]
+use serde_json::Map;
 use serde_json::Value;
 #[cfg(feature = "cable")]
 use std::fmt;
@@ -19,7 +21,7 @@ use webauthn_rs_proto::{CreationChallengeResponse, RequestChallengeResponse};
 #[cfg(feature = "cable")]
 use webauthn_rs_proto::{RegisterPublicKeyCredential, ResidentKeyRequirement};
 
-type UiThreadsafeFunction = ThreadsafeFunction<CableUiEvent, (), CableUiEvent, Status, false>;
+type UiThreadsafeFunction = ThreadsafeFunction<Value, (), Value, Status, false>;
 
 #[cfg(debug_assertions)]
 const DEFAULT_DEBUG_LOG_FILTER: &str = concat!(
@@ -33,27 +35,87 @@ const DEFAULT_DEBUG_LOG_FILTER: &str = concat!(
     "bluez_async=debug"
 );
 
-#[napi(object)]
-pub struct CableUiEvent {
-    pub event: String,
-    pub request_type: Option<String>,
-    pub url: Option<String>,
-    pub state: Option<String>,
-    pub remaining_samples: Option<u32>,
-    pub fingerprint_feedback: Option<String>,
+#[cfg(feature = "cable")]
+enum CableUiEvent {
+    RequestPin,
+    RequestTouch,
+    Processing,
+    FingerprintEnrollmentFeedback {
+        remaining_samples: u32,
+        feedback: Option<EnrollSampleStatus>,
+    },
+    CableQrCode {
+        request_type: CableRequestType,
+        url: String,
+    },
+    DismissQrCode,
+    CableStatusUpdate {
+        state: CableState,
+    },
 }
 
 #[cfg(feature = "cable")]
-impl CableUiEvent {
-    fn new(event: impl Into<String>) -> Self {
-        Self {
-            event: event.into(),
-            request_type: None,
-            url: None,
-            state: None,
-            remaining_samples: None,
-            fingerprint_feedback: None,
-        }
+impl From<CableUiEvent> for Value {
+    fn from(event: CableUiEvent) -> Self {
+        let mut payload = Map::new();
+
+        match event {
+            CableUiEvent::RequestPin => {
+                payload.insert("event".to_owned(), Value::String("requestPin".to_owned()));
+            }
+            CableUiEvent::RequestTouch => {
+                payload.insert("event".to_owned(), Value::String("requestTouch".to_owned()));
+            }
+            CableUiEvent::Processing => {
+                payload.insert("event".to_owned(), Value::String("processing".to_owned()));
+            }
+            CableUiEvent::FingerprintEnrollmentFeedback {
+                remaining_samples,
+                feedback,
+            } => {
+                payload.insert(
+                    "event".to_owned(),
+                    Value::String("fingerprintEnrollmentFeedback".to_owned()),
+                );
+                payload.insert(
+                    "remainingSamples".to_owned(),
+                    Value::from(remaining_samples),
+                );
+
+                if let Some(feedback) = feedback {
+                    payload.insert(
+                        "fingerprintFeedback".to_owned(),
+                        Value::String(fingerprint_feedback_label(feedback).to_owned()),
+                    );
+                }
+            }
+            CableUiEvent::CableQrCode { request_type, url } => {
+                payload.insert("event".to_owned(), Value::String("cableQrCode".to_owned()));
+                payload.insert(
+                    "requestType".to_owned(),
+                    Value::String(cable_request_type_label(request_type).to_owned()),
+                );
+                payload.insert("url".to_owned(), Value::String(url));
+            }
+            CableUiEvent::DismissQrCode => {
+                payload.insert(
+                    "event".to_owned(),
+                    Value::String("dismissQrCode".to_owned()),
+                );
+            }
+            CableUiEvent::CableStatusUpdate { state } => {
+                payload.insert(
+                    "event".to_owned(),
+                    Value::String("cableStatusUpdate".to_owned()),
+                );
+                payload.insert(
+                    "state".to_owned(),
+                    Value::String(cable_state_label(state).to_owned()),
+                );
+            }
+        };
+
+        Value::Object(payload)
     }
 }
 
@@ -71,7 +133,7 @@ impl NodeUiCallback {
     fn emit(&self, event: CableUiEvent) {
         let _ = self
             .on_event
-            .call(event, ThreadsafeFunctionCallMode::NonBlocking);
+            .call(event.into(), ThreadsafeFunctionCallMode::NonBlocking);
     }
 }
 
@@ -85,16 +147,16 @@ impl fmt::Debug for NodeUiCallback {
 #[cfg(feature = "cable")]
 impl UiCallback for NodeUiCallback {
     fn request_pin(&self) -> Option<String> {
-        self.emit(CableUiEvent::new("requestPin"));
+        self.emit(CableUiEvent::RequestPin);
         None
     }
 
     fn request_touch(&self) {
-        self.emit(CableUiEvent::new("requestTouch"));
+        self.emit(CableUiEvent::RequestTouch);
     }
 
     fn processing(&self) {
-        self.emit(CableUiEvent::new("processing"));
+        self.emit(CableUiEvent::Processing);
     }
 
     fn fingerprint_enrollment_feedback(
@@ -102,27 +164,22 @@ impl UiCallback for NodeUiCallback {
         remaining_samples: u32,
         feedback: Option<EnrollSampleStatus>,
     ) {
-        let mut event = CableUiEvent::new("fingerprintEnrollmentFeedback");
-        event.remaining_samples = Some(remaining_samples);
-        event.fingerprint_feedback = feedback.map(fingerprint_feedback_label).map(str::to_owned);
-        self.emit(event);
+        self.emit(CableUiEvent::FingerprintEnrollmentFeedback {
+            remaining_samples,
+            feedback,
+        });
     }
 
     fn cable_qr_code(&self, request_type: CableRequestType, url: String) {
-        let mut event = CableUiEvent::new("cableQrCode");
-        event.request_type = Some(cable_request_type_label(request_type).to_owned());
-        event.url = Some(url);
-        self.emit(event);
+        self.emit(CableUiEvent::CableQrCode { request_type, url });
     }
 
     fn dismiss_qr_code(&self) {
-        self.emit(CableUiEvent::new("dismissQrCode"));
+        self.emit(CableUiEvent::DismissQrCode);
     }
 
     fn cable_status_update(&self, state: CableState) {
-        let mut event = CableUiEvent::new("cableStatusUpdate");
-        event.state = Some(cable_state_label(state).to_owned());
-        self.emit(event);
+        self.emit(CableUiEvent::CableStatusUpdate { state });
     }
 }
 
