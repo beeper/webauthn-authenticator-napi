@@ -1,6 +1,6 @@
 {
   "name": "@beeper/webauthn-authenticator",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Node.js/Electron bindings for webauthn-authenticator-rs.",
   "main": "index.js",
   "types": "index.d.ts",
